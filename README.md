@@ -1,93 +1,140 @@
-# Docker Starter Kit
+# Brick by Brick
 
-Construit un environnement Docker avec Apache+PHP+Flight, Postgres/PostGIS, pgAdmin, GeoServer.
+Escape game géographique sur carte web, réalisé par **Mamadou Cissé** et **Yanis Ailem** dans le cadre du TP « Escape game géographique » (Département Informatique).
 
-## Structure générale
+> Les passages marqués `TODO` sont à compléter au fil du projet.
 
-L’environnement est composé de 5 services (définis dans `docker-compose.yml`) :
+---
 
-| Service                | Nom interne | Rôle                                    | Ports exposés (hôte:docker) | Volume principal                         |
-| ---------------------- | ----------- | --------------------------------------- | --------------------------- | ---------------------------------------- |
-| **Apache+PHP**         | web         | Serveur web pour application Flight PHP | `1234:80`                   | `./apache-php/src:/var/www/html`         |
-| **PostgreSQL+PostGIS** | db          | Base de données spatiale                | `5432`                      | `pg_data:/var/lib/postgresql/data`       |
-| **pgAdmin**            | pgadmin     | Interface web pour gérer Postgres       | `5050:80`                   | `pgadmin_data:/var/lib/pgadmin`          |
-| **GeoServer**          | geoserver   | Serveur cartographique (WMS, WFS, WCS)  | `8080:8080`                 | `geoserver_data:/opt/geoserver/data_dir` |
-| **GDAL**               | gdal        | Librairie de conversion de données géo  |                             | `./data:/data`
+## 1. Présentation du projet
 
-## Détails des services
+### Scénario
+Le joueur incarne un jeune dealer de Noisy-le-Grand. Il rejoint Nanterre, où un bâtiment emblématique abrite le bureau de son patron. Celui-ci lui confie la mission du jour : retrouver trois individus cachés à des endroits précis de Paris. Le joueur suit les indices, récupère des objets, résout des codes, puis revient faire son rapport.
 
-### Apache+PHP+Flight
+`TODO : ajouter une capture d'écran de l'application`
 
-- basé sur `./apache-php/Dockerfile`
-- fichiers sources dans `./apache-php/src`
-- http://localhost:1234
+### Fonctionnalités
+- Carte interactive avec marqueurs dont la visibilité dépend du niveau de zoom
+- Inventaire des objets récupérés
+- Panneau de mission (intitulé, indices, outil) à droite de l'écran
+- 4 types d'objets : récupérable, code, bloqué par un objet, bloqué par un code
+- Carte de chaleur (WMS GeoServer) activable par case à cocher pour « tricher »
+- Score enregistré en base et « Hall of fame » (top 10) sur la page d'accueil
 
-### Postgres+PostGIS
+### Technologies
+| Couche | Technologie |
+|---|---|
+| Base de données | PostgreSQL + PostGIS |
+| API | PHP, framework FlightPHP |
+| Interface | Vue.js + `TODO : Leaflet ou OpenLayers` |
+| Serveur cartographique | GeoServer (WMS, style HeatMap) |
+| Déploiement | Docker (basé sur `webaz-docker-starter-kit`) |
 
-- user: `postgres`, pass: `postgres`, base: `mydb`, port: `5432`
-- exécute `./db/init.sql` au premier démarrage (contruit une table points, avec 3 points)
+---
 
-### pgadmin
+## 2. Installation et déploiement
 
-- user: `admin@admin.com`, pass: `admin`
-- permet de se connecter à postgres si besoin (host `db`, port `5432`, user/pass, sans SSL)
-- http://localhost:5050
+### Prérequis
+- Docker et Docker Compose
+- Git
 
-### GeoServer
-
-- user: `admin`, pass: `geoserver`
-- http://localhost:8080/geoserver
-
-### GDAL
-
-- permet de faire des transformations de rasters ou vecteurs
-- accède au dossier `./data`
-- ouvrir un shell dans le conteneur: `docker compose run --rm -it gdal sh`
-- exécuter des commandes GDAL
-
-## Volumes & persistance
-
-Les volumes Docker permettent de conserver les données même si le conteneur est supprimé et/ou relancé :
-
-- un volume pour Apache+PHP (monté sur le dossier `./apache-php/src`)
-- trois autres volumes Docker pour les données (attention, les données de ces volumes ne sont pas accessibles en local, voir «Sauvegarde» plus loin)
-- un volume pour les données géospatiales (`./data`)
-
-```yml
-volumes:
-  pg_data:
-  pgadmin_data:
-  geoserver_data:
+### Étapes
+```bash
+git clone https://github.com/YanisAilem/Game-Brick-by-Brick.git
+cd Game-Brick-by-Brick
+docker compose up -d
 ```
 
-- `pg_data` stocke la base PostGIS (schémas, données, utilisateurs)
-- `pgadmin_data` stocke les données pgadmin (connexions)
-- `geoserver_data` stocke la configuration GeoServer (workspaces)
+`TODO : compléter selon le starter kit`
+1. Copier `.env.example` en `.env` et adapter les valeurs si besoin
+2. Importer la base de données : `TODO : commande d'import du fichier SQL`
+3. Vérifier que le dossier `workspaces` de GeoServer est bien monté (couches et styles)
+4. Ouvrir l'application : `TODO : URL`
 
-## Commandes de base
+### Contenu du dépôt
+| Dossier / fichier | Rôle |
+|---|---|
+| `TODO : dossier api` | API FlightPHP |
+| `TODO : dossier client` | Application Vue.js |
+| `TODO : dossier sql` | Export SQL de la base |
+| `workspaces/` | Workspaces GeoServer (layers et styles) |
 
-```sh
-# lance la stack Docker
-docker compose up
-docker compose up -d # en mode daemon
+---
 
-# arrête la stack
-docker compose down
-docker compose down -v # supprime en plus les volumes
-```
+## 3. Choix techniques et justifications
 
-## Sauvegarde
+### 3.1 Base de données
+`TODO : schéma (diagramme ou description des tables)`
 
-Pour récupérer en local les données de la BDD et de GeoServer, exécutez les scripts respectifs depuis la racine du projet
+Points à justifier :
+- Pourquoi ces tables, et comment les 4 types d'objets sont représentés (une table + colonne `type`, ou héritage / plusieurs tables)
+- Comment est modélisé le lien « objet bloquant » / « objet libéré »
+- Le type de géométrie (`Point`) et le système de coordonnées (SRID 4326 ?)
+- La table des scores
 
-```sh
-# Copie des workspaces GeoServer
-# docker compose cp <container>:<from> <to>
-docker compose cp geoserver:/opt/geoserver/data_dir/workspaces/. ./geoserver-workspaces/
+### 3.2 API (FlightPHP)
+| Route | Description |
+|---|---|
+| `GET api/objets` | Objets de départ du jeu |
+| `GET api/objets/N` ou `api/objets?id=N` | Détail de l'objet N |
+| `TODO` | Vérification d'un code |
+| `TODO` | Enregistrement d'un score |
+| `TODO` | Top 10 des scores |
 
-# Export SQL de la base (dump)
-docker compose exec -t db pg_dump --inserts -U postgres -d mydb > "./db/backup.sql"
-```
+Points à justifier :
+- Le format de la géométrie dans le JSON (GeoJSON, ou latitude/longitude séparées) et pourquoi
+- L'encodage des nombres (types numériques et non chaînes)
+- La gestion des jointures et des noms de champs identiques (alias)
+- Où est vérifié le code (côté serveur) et pourquoi
 
-- un dossier `./geoserver-workspaces` est créé pour les données des workspaces GeoServer
-- un fichier `./db/backup.sql` est créé pour un dump de la BDD
+### 3.3 Librairie cartographique
+`TODO : Leaflet ou OpenLayers`, et pourquoi (poids, simplicité, besoins du projet, documentation, etc.).
+
+### 3.4 Interface Vue.js
+- La carte est créée dans le hook `mounted`, à l'intérieur de l'application Vue
+- `TODO : briefing du mafieux en fenêtre modale ou page séparée, et pourquoi`
+- Chaque action de clic sur un objet est commentée dans le code
+
+---
+
+## 4. Calcul du score
+
+`TODO : à définir ensemble`
+
+Pistes :
+- Score de base (par exemple 1000 points)
+- Pénalité en fonction du temps écoulé
+- Pénalité si la carte de chaleur a été utilisée
+- Pénalité à chaque indice demandé ou code erroné
+
+Formule retenue : `TODO`
+
+---
+
+## 5. Solutions des énigmes
+
+> Section réservée à la correction.
+
+### Ordre de résolution
+`TODO : numéroter les étapes`
+
+| N° | Objet | Type | Position (lat, lon) | Zoom min. | Action attendue |
+|---|---|---|---|---|---|
+| 1 | Le patron (Nanterre) | `TODO` | `TODO` | `TODO` | `TODO` |
+| 2 | `TODO` | `TODO` | `TODO` | `TODO` | `TODO` |
+
+### Codes à 4 chiffres
+| Objet code | Code | Débloque |
+|---|---|---|
+| `TODO` | `TODO` | `TODO` |
+
+---
+
+## 6. Organisation
+
+- `main` : branche stable
+- Une branche par fonctionnalité (`feature/...`), fusionnée par Pull Request
+
+## 7. Auteurs
+- Mamadou Cissé
+- Yanis Ailem
