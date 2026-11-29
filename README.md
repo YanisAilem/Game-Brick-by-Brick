@@ -9,7 +9,7 @@ Escape game géographique sur carte web, réalisé par **Mamadou Cissé** et **Y
 ## 1. Présentation du projet
 
 ### Scénario
-Le joueur incarne un jeune dealer de Noisy-le-Grand. Il rejoint Nanterre, où un bâtiment emblématique abrite le bureau de son patron. Celui-ci lui confie la mission du jour : retrouver trois individus cachés à des endroits précis de Paris. Le joueur suit les indices, récupère des objets, résout des codes, puis revient faire son rapport.
+Le joueur incarne un jeune dealer de Noisy-le-Grand. Il rejoint Nanterre, où un bâtiment emblématique abrite le bureau de son patron. Celui-ci lui confie la mission du jour : retrouver trois individus cachés à des endroits précis de Paris. Le joueur suit les indices, récupère des objets appartenant à chacun des individus, les ramènes au boss, puis repart pour une dernière mission.
 
 `TODO : ajouter une capture d'écran de l'application`
 
