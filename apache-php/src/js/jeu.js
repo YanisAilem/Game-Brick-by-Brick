@@ -1,0 +1,344 @@
+// =====================================================================
+// Brick by Brick : application Vue + carte Leaflet
+// =====================================================================
+
+// ---------------------------------------------------------------------
+// Configuration
+// ---------------------------------------------------------------------
+// Flux WMS de GeoServer (carte de chaleur), vu depuis le navigateur
+const GEOSERVER_WMS = 'http://localhost:8080/geoserver/wms';
+const COUCHE_HEATMAP = 'Brick_by_Brick:objet';
+
+// Fond de carte : OpenStreetMap. Pour un style sombre, remplacer par :
+// https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png
+const FOND_DE_CARTE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+// Vue de départ : de Nanterre à Noisy-le-Grand (zoom trop faible pour voir les objets)
+const VUE_DEPART = { centre: [48.86, 2.38], zoom: 11 };
+
+// Textes d'histoire, indexés par identifiant d'objet (facultatif :
+// un objet sans texte utilise le texte par défaut).
+const BRIEFINGS = {
+    1: [
+        'Fadilux : « Tu es en retard. Écoute bien, je ne le dirai qu\'une fois. »',
+        'Trois personnes me posent problème à Paris : un indic, le fils du boss du quartier d\'à côté, et un comptable un peu trop honnête.',
+        'Je te donne de quoi t\'en occuper. Rapporte-moi une preuve de chacun, puis rentre chez toi et fais-toi oublier.',
+        'Tu as de quoi faire. Chacun a sa faiblesse : le Capitaine, près des Halles, pourra t\'aiguiller.'
+    ]
+};
+const BRIEFING_PAR_DEFAUT = ['Il a quelque chose pour toi.'];
+
+// ---------------------------------------------------------------------
+// Objets Leaflet gardés HORS de Vue (Vue ne doit pas les rendre réactifs)
+// ---------------------------------------------------------------------
+let carte;                 // la carte
+let coucheHeatmap;         // la couche WMS (carte de chaleur)
+const marqueurs = {};      // id de l'objet -> marqueur Leaflet
+const donnees = {};        // id de l'objet -> données de l'API
+
+// ---------------------------------------------------------------------
+// Affiche ou masque chaque marqueur selon le niveau de zoom courant :
+// un objet n'est visible qu'à partir de son zoom_min, et plus du tout
+// une fois ramassé (marqueur "retiré").
+// ---------------------------------------------------------------------
+function majVisibilite() {
+    const zoom = carte.getZoom();
+    for (const id in marqueurs) {
+        const marqueur = marqueurs[id];
+        const visible = !marqueur.retire && zoom >= donnees[id].zoom_min;
+        if (visible && !carte.hasLayer(marqueur)) {
+            marqueur.addTo(carte);
+        } else if (!visible && carte.hasLayer(marqueur)) {
+            carte.removeLayer(marqueur);
+        }
+    }
+}
+
+// Retire définitivement un marqueur de la carte (objet ramassé)
+function retirerMarqueur(id) {
+    const marqueur = marqueurs[id];
+    if (!marqueur) return;
+    marqueur.retire = true;
+    carte.removeLayer(marqueur);
+}
+
+// ---------------------------------------------------------------------
+// Application Vue
+// ---------------------------------------------------------------------
+Vue.createApp({
+
+    data() {
+        return {
+            inventaire: [],        // objets ramassés (données de l'API)
+            selectionId: null,     // objet sélectionné dans l'inventaire
+            cheat: false,          // case "tricher" (carte de chaleur)
+            modal: null,           // fenêtre ouverte : briefing, code, saisie, fin
+            saisieCode: '',        // code tapé dans le formulaire
+            erreurCode: '',
+            message: '',           // message court en bas de l'écran
+            missionActive: false,  // vrai après le briefing de Fadilux
+            debutMission: null,
+            indices: [],           // indices des cibles (objets bloqués de départ)
+            requis: [],            // objets à rapporter pour finir (preuves)
+            codesNotes: [],        // codes déjà vus
+            debloques: []          // objets bloqués déjà débloqués
+        };
+    },
+
+    computed: {
+        // Nombre de preuves déjà dans l'inventaire
+        nbPreuves() {
+            return this.requis.filter(id => this.inventaire.some(o => o.id === id)).length;
+        },
+        toutesPreuves() {
+            return this.requis.length > 0 && this.nbPreuves === this.requis.length;
+        }
+    },
+
+    watch: {
+        // Case à cocher : affiche ou masque la couche WMS de GeoServer
+        cheat(actif) {
+            if (actif) coucheHeatmap.addTo(carte);
+            else carte.removeLayer(coucheHeatmap);
+        }
+    },
+
+    // La carte est créée dans mounted (le DOM existe), puis on charge
+    // les objets de départ depuis l'API.
+    async mounted() {
+        this.creerCarte();
+        await this.chargerObjetsDepart();
+    },
+
+    methods: {
+
+        // ------------------------------------------------------------
+        // Outils
+        // ------------------------------------------------------------
+
+        // Appel de l'API : renvoie le JSON, ou affiche une erreur
+        async api(url, options) {
+            try {
+                const reponse = await fetch(url, options);
+                if (!reponse.ok) throw new Error('HTTP ' + reponse.status);
+                return await reponse.json();
+            } catch (e) {
+                this.toast('Erreur de communication avec le serveur.');
+                throw e;
+            }
+        },
+
+        // Message temporaire en bas de l'écran
+        toast(texte) {
+            this.message = texte;
+            clearTimeout(this._minuteur);
+            this._minuteur = setTimeout(() => { this.message = ''; }, 5000);
+        },
+
+        // ------------------------------------------------------------
+        // Carte et chargement
+        // ------------------------------------------------------------
+
+        creerCarte() {
+            carte = L.map('carte').setView(VUE_DEPART.centre, VUE_DEPART.zoom);
+
+            L.tileLayer(FOND_DE_CARTE, {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            }).addTo(carte);
+
+            // Carte de chaleur GeoServer : ajoutée seulement si "tricher" est coché
+            coucheHeatmap = L.tileLayer.wms(GEOSERVER_WMS, {
+                layers: COUCHE_HEATMAP,
+                format: 'image/png',
+                transparent: true,
+                opacity: 0.8
+            });
+
+            // À chaque changement de zoom, on recalcule les marqueurs visibles
+            carte.on('zoomend', majVisibilite);
+        },
+
+        // Charge uniquement les objets utiles au départ (GET api/objets)
+        async chargerObjetsDepart() {
+            const liste = await this.api('/api/objets');
+            liste.forEach(objet => this.ajouterMarqueur(objet));
+
+            // Les objets bloqués de départ sont les cibles : leurs indices
+            // sont affichés dans la mission, et les objets qu'elles libèrent
+            // (les preuves) sont à rapporter pour finir.
+            const bloques = liste.filter(o => o.type.startsWith('bloque'));
+            this.indices = bloques.map(o => ({ id: o.id, nom: o.nom, indice: o.indice }));
+            this.requis = bloques.map(o => o.id_objet_libere).filter(id => id !== null);
+        },
+
+        // Crée le marqueur d'un objet (position, icône, zoom minimum)
+        ajouterMarqueur(objet) {
+            if (marqueurs[objet.id]) return;   // déjà sur la carte
+
+            const icone = L.icon({
+                iconUrl: '/' + objet.icone.url,
+                iconSize: [objet.icone.largeur, objet.icone.hauteur],
+                iconAnchor: [objet.icone.ancre_x, objet.icone.ancre_y]
+            });
+            const marqueur = L.marker([objet.latitude, objet.longitude], {
+                icon: icone,
+                title: objet.nom
+            });
+            marqueur.on('click', () => this.clicObjet(objet.id));
+
+            marqueurs[objet.id] = marqueur;
+            donnees[objet.id] = objet;
+            majVisibilite();
+        },
+
+        // Fait apparaître l'objet libéré par un déblocage, et y amène la vue
+        async libererObjet(idLibere) {
+            if (idLibere === null) return;
+            const nouveau = await this.api('/api/objets/' + idLibere);
+            this.ajouterMarqueur(nouveau);
+            carte.flyTo(
+                [nouveau.latitude, nouveau.longitude],
+                Math.max(carte.getZoom(), nouveau.zoom_min)
+            );
+            this.toast('Quelque chose vient d\'apparaître : ' + nouveau.nom + '.');
+        },
+
+        // ------------------------------------------------------------
+        // Clic sur un objet : action selon son type
+        // ------------------------------------------------------------
+        async clicObjet(id) {
+            // On redemande le détail à l'API (indice, objet bloquant, code...)
+            const objet = await this.api('/api/objets/' + id);
+
+            switch (objet.type) {
+                case 'recuperable':  return this.actionRecuperable(objet);
+                case 'code':         return this.actionCode(objet);
+                case 'bloque_objet': return this.actionBloqueObjet(objet);
+                case 'bloque_code':  return this.actionBloqueCode(objet);
+                case 'final':        return this.actionFinal(objet);
+            }
+        },
+
+        // Objet récupérable : il part dans l'inventaire et disparaît de la carte.
+        // S'il donne d'autres objets (Fadilux), un briefing s'affiche d'abord.
+        actionRecuperable(objet) {
+            if (objet.objets_donnes && objet.objets_donnes.length) {
+                this.modal = {
+                    type: 'briefing',
+                    objet: objet,
+                    briefing: BRIEFINGS[objet.id] || BRIEFING_PAR_DEFAUT
+                };
+                return;
+            }
+            this.ramasser(objet);
+        },
+
+        // Ajoute l'objet (et ceux qu'il donne) à l'inventaire, le retire de la carte
+        ramasser(objet) {
+            if (!this.inventaire.some(o => o.id === objet.id)) {
+                this.inventaire.push(objet);
+            }
+            retirerMarqueur(objet.id);
+            (objet.objets_donnes || []).forEach(donne => {
+                if (!this.inventaire.some(o => o.id === donne.id)) {
+                    this.inventaire.push(donne);
+                }
+            });
+            this.toast('Ajouté à l\'inventaire : ' + objet.nom + '.');
+        },
+
+        // Fin du briefing : le joueur accepte, la mission commence
+        accepterMission() {
+            this.ramasser(this.modal.objet);
+            this.missionActive = true;
+            this.debutMission = Date.now();
+            this.modal = null;
+        },
+
+        // Objet code : on affiche le code et on le note dans le carnet
+        actionCode(objet) {
+            this.modal = { type: 'code', objet: objet };
+            if (!this.codesNotes.some(c => c.id === objet.id)) {
+                this.codesNotes.push({ id: objet.id, nom: objet.nom, code: objet.code });
+            }
+        },
+
+        // Objet bloqué par un autre objet :
+        //  - bon objet sélectionné dans l'inventaire -> débloqué, libère un objet
+        //  - sinon -> on affiche l'indice
+        async actionBloqueObjet(objet) {
+            if (this.debloques.includes(objet.id)) {
+                this.toast('C\'est déjà réglé.');
+                return;
+            }
+            if (objet.objet_bloquant && this.selectionId === objet.objet_bloquant.id) {
+                this.marquerDebloque(objet.id);
+                await this.libererObjet(objet.id_objet_libere);
+            } else {
+                this.toast(objet.indice + ' (sélectionne le bon objet dans ton inventaire)');
+            }
+        },
+
+        // Objet bloqué par un code : ouverture du formulaire de saisie
+        actionBloqueCode(objet) {
+            if (this.debloques.includes(objet.id)) {
+                this.toast('C\'est déjà réglé.');
+                return;
+            }
+            this.saisieCode = '';
+            this.erreurCode = '';
+            this.modal = { type: 'saisie', objet: objet };
+        },
+
+        // Envoi du code saisi à l'API, qui le vérifie côté serveur
+        async validerCode() {
+            if (!/^[0-9]{4}$/.test(this.saisieCode)) {
+                this.erreurCode = 'Le code comporte 4 chiffres.';
+                return;
+            }
+            const objet = this.modal.objet;
+            const reponse = await this.api('/api/objets/' + objet.id + '/code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code: this.saisieCode })
+            });
+
+            if (reponse.valide) {
+                this.modal = null;
+                this.marquerDebloque(objet.id);
+                await this.libererObjet(reponse.id_objet_libere);
+            } else {
+                this.erreurCode = 'Code incorrect.';
+            }
+        },
+
+        // Objet final (la maison) : il faut toutes les preuves
+        actionFinal(objet) {
+            if (!this.toutesPreuves) {
+                this.toast(objet.indice + ' (' + this.nbPreuves + ' / ' + this.requis.length + ' preuves)');
+                return;
+            }
+            const secondes = Math.round((Date.now() - this.debutMission) / 1000);
+            const duree = Math.floor(secondes / 60) + ' min ' + (secondes % 60) + ' s';
+            this.modal = { type: 'fin', duree: duree };
+        },
+
+        // Grise le marqueur d'un objet bloqué une fois débloqué
+        marquerDebloque(id) {
+            this.debloques.push(id);
+            if (marqueurs[id]) marqueurs[id].setOpacity(0.4);
+        },
+
+        // ------------------------------------------------------------
+        // Interface
+        // ------------------------------------------------------------
+        selectionner(id) {
+            this.selectionId = (this.selectionId === id) ? null : id;
+        },
+
+        fermerModal() {
+            this.modal = null;
+        }
+    }
+}).mount('#app');
