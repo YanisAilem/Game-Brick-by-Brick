@@ -11,7 +11,7 @@ const COUCHE_HEATMAP = 'Brick_by_Brick:objet';
 
 // Fond de carte : OpenStreetMap. Pour un style sombre, remplacer par :
 // https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png
-const FOND_DE_CARTE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const FOND_DE_CARTE = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 
 // Vue de départ : de Nanterre à Noisy-le-Grand (zoom trop faible pour voir les objets)
 const VUE_DEPART = { centre: [48.86, 2.38], zoom: 11 };
@@ -22,7 +22,7 @@ const BRIEFINGS = {
     1: [
         'Fadilux : « Tu es en retard. Écoute bien, je ne le dirai qu\'une fois. »',
         'Trois personnes me posent problème à Paris : un indic, le fils du boss du quartier d\'à côté, et un comptable un peu trop honnête.',
-        'Prends ce couteau. Pour l\'indic, il te faudra aussi 3 kg : va les chercher là où un moulin rouge tourne sans jamais moudre.',
+        'Prends ce couteau. Pour l\'indic, il te faudra aussi 3 kg. Mon guetteur, Momo, sait où ils sont : il traîne à Barbès, sous le métro aérien.',
         'Quand c\'est fait, reviens me voir avec une preuve pour chacun : un truc qu\'il n\'aurait jamais lâché vivant.',
         'Tu as de quoi faire. Chacun a sa faiblesse : le Capitaine, près des Halles, pourra t\'aiguiller.'
     ]
@@ -82,7 +82,8 @@ Vue.createApp({
             requis: [],            // objets à rapporter pour finir (preuves)
             codesNotes: [],        // codes déjà vus
             debloques: [],         // objets bloqués déjà débloqués
-            indiceDrogue: '',      // donné par Fadilux
+            indiceContact: '',     // donné par Fadilux
+            indiceDrogue: '',      // donné par Momo
             termine: false,        // preuves remises
             pseudo: '',
             resultat: null,        // score renvoyé par l'API
@@ -151,7 +152,7 @@ Vue.createApp({
 
             L.tileLayer(FOND_DE_CARTE, {
                 maxZoom: 19,
-                attribution: '© OpenStreetMap'
+                attribution: '© OpenStreetMap, © CARTO'
             }).addTo(carte);
 
             // Carte de chaleur GeoServer : ajoutée seulement si "tricher" est coché
@@ -223,6 +224,7 @@ Vue.createApp({
                 case 'code':         return this.actionCode(objet);
                 case 'bloque_objet': return this.actionBloqueObjet(objet);
                 case 'bloque_code':  return this.actionBloqueCode(objet);
+                case 'contact':      return this.actionContact(objet);
                 case 'final':        return this.actionFinal(objet);
             }
         },
@@ -240,18 +242,29 @@ Vue.createApp({
             this.toast('Ajouté à l\'inventaire : ' + objet.nom + '.');
         },
 
-        // Fin du briefing : Fadilux donne le couteau, la drogue apparaît
+        // Fin du briefing : Fadilux donne le couteau, Momo apparaît
         // sur la carte (sans y amener la vue : il faut suivre l'indice).
         // Fadilux reste sur la carte.
         async accepterMission() {
             const fadilux = this.modal.objet;
             this.modal = null;
             await this.api('/api/partie', { method: 'POST' });
-            const drogue = await this.api('/api/objets/' + fadilux.id_objet_libere);
-            this.ajouterMarqueur(drogue);
-            this.indiceDrogue = drogue.indice;
+            const momo = await this.api('/api/objets/' + fadilux.id_objet_libere);
+            this.ajouterMarqueur(momo);
+            this.indiceContact = momo.indice;
             fadilux.objets_donnes.forEach(o => this.ramasser(o));
             this.missionActive = true;
+        },
+
+        // Contact (Momo) : il indique la drogue et la fait apparaître
+        async actionContact(objet) {
+            const drogue = await this.api('/api/objets/' + objet.id_objet_libere);
+            // Déjà ramassée : on ne la remet pas sur la carte
+            if (!this.inventaire.some(o => o.id === drogue.id)) {
+                this.ajouterMarqueur(drogue);
+            }
+            this.indiceDrogue = drogue.indice;
+            this.toast(drogue.indice);
         },
 
         // Objet code : on affiche le code et on le note dans le carnet

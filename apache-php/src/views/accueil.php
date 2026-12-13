@@ -7,6 +7,7 @@
 
     <!-- Leaflet (carte) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600&family=Pirata+One&display=swap">
     <link rel="stylesheet" href="/css/jeu.css">
 </head>
 <body>
@@ -47,7 +48,7 @@
                     Preuves rapportées : <strong>{{ nbPreuves }} / {{ requis.length }}</strong>
                 </p>
                 <h3>La marchandise</h3>
-                <p>{{ indiceDrogue }}</p>
+                <p>{{ indiceDrogue || indiceContact }}</p>
                 <h3>Indices</h3>
                 <ul class="indices">
                     <li v-for="c in indices" :key="c.id">

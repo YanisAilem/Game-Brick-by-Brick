@@ -16,7 +16,7 @@ CREATE TABLE objet (
     id                 SERIAL PRIMARY KEY,
     nom                VARCHAR(100) NOT NULL,
     type               VARCHAR(20)  NOT NULL
-                       CHECK (type IN ('recuperable', 'code', 'bloque_objet', 'bloque_code', 'final')),
+                       CHECK (type IN ('recuperable', 'code', 'bloque_objet', 'bloque_code', 'contact', 'final')),
     geom               geometry(Point, 4326),          -- NULL pour un objet donné directement
     zoom_min           SMALLINT     NOT NULL DEFAULT 12,
     charge_au_depart   BOOLEAN      NOT NULL DEFAULT FALSE,
@@ -65,10 +65,15 @@ INSERT INTO objet (id, nom, type, geom, zoom_min, charge_au_depart, icone_url, i
 (2, 'Couteau', 'recuperable',
     NULL, 12, FALSE, 'icones/couteau.png', NULL, NULL),
 
--- À aller chercher (Moulin Rouge) : apparaît après le briefing
+-- Momo, le contact (Barbès) : apparaît après le briefing
+(11, 'Momo le guetteur', 'contact',
+    ST_SetSRID(ST_MakePoint(2.3498, 48.8838), 4326), 16, FALSE, 'icones/guetteur.png',
+    'Momo, mon guetteur, traîne à Barbès, sous le métro aérien.', NULL),
+
+-- À aller chercher (Moulin Rouge) : apparaît quand Momo a parlé
 (3, 'Drogue (3 kg)', 'recuperable',
     ST_SetSRID(ST_MakePoint(2.3322, 48.8841), 4326), 17, FALSE, 'icones/drogue.png',
-    'La marchandise dort là où un moulin rouge tourne sans jamais moudre.', NULL),
+    'Momo : « Descends vers Pigalle. La came dort là où un moulin rouge tourne sans jamais moudre. »', NULL),
 
 -- Objet code : Le Capitaine (Barberousse, proche des Halles)
 (4, 'Le Capitaine', 'code',
@@ -98,7 +103,8 @@ INSERT INTO objet (id, nom, type, geom, zoom_min, charge_au_depart, icone_url, i
 -- ---------------------------------------------------------------------
 -- Fadilux donne le couteau et fait apparaître la drogue
 UPDATE objet SET id_objet_donneur = 1 WHERE id = 2;
-UPDATE objet SET id_objet_libere = 3 WHERE id = 1;
+UPDATE objet SET id_objet_libere = 11 WHERE id = 1;
+UPDATE objet SET id_objet_libere = 3 WHERE id = 11;
 
 -- Cible 1 : bloquée par la drogue, libère la preuve 1
 UPDATE objet SET id_objet_bloquant = 3, id_objet_libere = 8 WHERE id = 5;
