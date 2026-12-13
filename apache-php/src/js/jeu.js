@@ -10,7 +10,7 @@ const GEOSERVER_WMS = 'http://localhost:8080/geoserver/wms';
 const COUCHE_HEATMAP = 'Brick_by_Brick:objet';
 
 // Fond de carte : OpenStreetMap. Pour un style sombre, remplacer par :
-// https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png
+// https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
 const FOND_DE_CARTE = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 
 // Vue de départ : de Nanterre à Noisy-le-Grand (zoom trop faible pour voir les objets)
@@ -152,7 +152,8 @@ Vue.createApp({
 
             L.tileLayer(FOND_DE_CARTE, {
                 maxZoom: 19,
-                attribution: '© OpenStreetMap, © CARTO'
+                attribution: '© OpenStreetMap',
+                className: 'fond-sombre'
             }).addTo(carte);
 
             // Carte de chaleur GeoServer : ajoutée seulement si "tricher" est coché

@@ -192,3 +192,6 @@ html, body {
 .modal { border: 3px solid var(--accent); border-radius: 2px; box-shadow: 8px 8px 0 #000; }
 .bouton { font-family: inherit; font-size: 1rem; border: 2px solid #000; border-radius: 2px; box-shadow: 3px 3px 0 #000; }
 .toast { border: 2px solid var(--argent); border-radius: 2px; }
+
+/* Fond de carte sombre : ne touche ni aux icônes ni à la heatmap */
+.fond-sombre { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9) sepia(.25); }
