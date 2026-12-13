@@ -13,7 +13,7 @@
     <entry key="database">mydb</entry>
     <entry key="schema">public</entry>
     <entry key="user">postgres</entry>
-    <entry key="passwd">crypt2:9nvNW6NWoLAIZbvhpRjbAJgIYD7cHTfBGRTujNM4i04=</entry>
+    <entry key="passwd">postgres</entry>
     <entry key="namespace">http://brickbybrick.local</entry>
     <entry key="Expose primary keys">false</entry>
     <entry key="max connections">10</entry>

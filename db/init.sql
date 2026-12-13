@@ -77,13 +77,13 @@ INSERT INTO objet (id, nom, type, geom, zoom_min, charge_au_depart, icone_url, i
 -- Cibles
 (5, 'Cible 1 : l''indic', 'bloque_objet',
     ST_SetSRID(ST_MakePoint(2.3629, 48.8641), 4326), 15, TRUE,  'icones/indic.png',
-    'Il ne parlera qu''à quelqu''un qui a de la marchandise.', NULL),
+    'Il traîne au Carreau du Temple, dans le Haut Marais. Il ne parlera qu''à quelqu''un qui a de la marchandise.', NULL),
 (6, 'Cible 2 : le fils du boss', 'bloque_code',
     ST_SetSRID(ST_MakePoint(2.3045, 48.8715), 4326), 15, TRUE,  'icones/fils_du_boss.png',
-    'Le videur ne laisse entrer que ceux qui connaissent le code.', NULL),
+    'Il flambe en boîte près des Champs-Élysées, côté George V. Le videur ne laisse entrer que ceux qui connaissent le code.', NULL),
 (7, 'Cible 3 : le comptable', 'bloque_objet',
     ST_SetSRID(ST_MakePoint(2.2403, 48.8903), 4326), 15, TRUE,  'icones/comptable.png',
-    'Trop honnête pour se laisser convaincre : il te faut de quoi le faire taire.', NULL),
+    'Il travaille dans les tours, sur le parvis de La Défense. Trop honnête pour se laisser convaincre : il te faut de quoi le faire taire.', NULL),
 
 -- Preuves : apparaissent près de chaque cible une fois celle-ci débloquée
 (8,  'La casquette de l''indic', 'recuperable',
