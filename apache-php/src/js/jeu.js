@@ -10,8 +10,7 @@ const GEOSERVER_WMS = 'http://localhost:8080/geoserver/wms';
 const COUCHE_HEATMAP = 'Brick_by_Brick:objet';
 
 // Fond de carte : OpenStreetMap. Pour un style sombre, remplacer par :
-// https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png
-const FOND_DE_CARTE = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const FOND_DE_CARTE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 // Vue de départ : de Nanterre à Noisy-le-Grand (zoom trop faible pour voir les objets)
 const VUE_DEPART = { centre: [48.86, 2.38], zoom: 11 };

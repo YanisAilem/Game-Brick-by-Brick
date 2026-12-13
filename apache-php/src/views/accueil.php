@@ -163,6 +163,6 @@
 <!-- Leaflet puis Vue (versions fixées) puis le jeu -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
-<script src="/js/jeu.js?v=2"></script>
+<script src="/js/jeu.js?v=3"></script>
 </body>
 </html>
