@@ -41,11 +41,13 @@
                 <h2>Mission du jour</h2>
                 <p>
                     Retrouve {{ requis.length }} personnes à Paris et rapporte une
-                    preuve de chacune. Puis rentre chez toi.
+                    preuve de chacune à Fadilux, à Nanterre.
                 </p>
                 <p class="progression">
                     Preuves rapportées : <strong>{{ nbPreuves }} / {{ requis.length }}</strong>
                 </p>
+                <h3>La marchandise</h3>
+                <p>{{ indiceDrogue }}</p>
                 <h3>Indices</h3>
                 <ul class="indices">
                     <li v-for="c in indices" :key="c.id">
@@ -77,6 +79,16 @@
                 <p v-if="inventaire.length" class="aide">
                     Sélectionne un objet puis clique sur la cible à débloquer.
                 </p>
+            </section>
+
+            <section class="bloc">
+                <h2>Hall of fame</h2>
+                <p v-if="!meilleurs.length" class="vide">Aucun score.</p>
+                <ol class="indices">
+                    <li v-for="m in meilleurs" :key="m.id">
+                        {{ m.pseudo }} : {{ formaterDuree(m.duree) }}
+                    </li>
+                </ol>
             </section>
 
             <!-- Triche : couche WMS GeoServer (carte de chaleur) -->
@@ -132,9 +144,16 @@
             <!-- Fin de partie -->
             <template v-if="modal.type === 'fin'">
                 <h2>Mission accomplie</h2>
-                <p>Tu es rentré aux Hauts Bâtons avec les preuves.</p>
-                <p>Temps de la mission : <strong>{{ modal.duree }}</strong></p>
-                <button class="bouton" @click="fermerModal">Fermer</button>
+                <p>Tu poses la casquette, la dent en or et la chevalière sur le bureau.
+                   Fadilux hoche la tête : « Propre. »</p>
+                <form v-if="!resultat" @submit.prevent="enregistrerScore">
+                    <input type="text" v-model="pseudo" maxlength="50"
+                           placeholder="Ton pseudo" class="champ-code">
+                    <button type="submit" class="bouton">Enregistrer mon temps</button>
+                </form>
+                <p v-else>Temps : <strong>{{ formaterDuree(resultat.duree) }}</strong>,
+                   score : <strong>{{ resultat.score }}</strong></p>
+                <button class="bouton secondaire" @click="fermerModal">Fermer</button>
             </template>
         </div>
     </div>
