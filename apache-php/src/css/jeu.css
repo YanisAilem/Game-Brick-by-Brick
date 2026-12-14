@@ -3,13 +3,15 @@
    ===================================================================== */
 
 :root {
-    --fond: #14161c;
-    --panneau: #1d2029;
-    --bloc: #262a35;
-    --texte: #e8e8ec;
-    --discret: #9a9eab;
-    --accent: #e9a820;
+    --fond: #0c0b0a;
+    --panneau: #161412;
+    --bloc: #221e1a;
+    --texte: #f2ead8;
+    --discret: #a89d88;
+    --accent: #f08a24;   /* coucher de soleil */
+    --argent: #6fbf4b;   /* billet vert */
     --danger: #d62828;
+    --titre: "Pirata One", "Old English Text MT", serif;
 }
 
 [v-cloak] { display: none; }
@@ -19,7 +21,7 @@
 html, body {
     height: 100%;
     margin: 0;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: Oswald, "Arial Narrow", sans-serif;
     background: var(--fond);
     color: var(--texte);
 }
@@ -167,3 +169,26 @@ html, body {
     #carte { flex: 1 1 55%; }
     .panneau { width: 100%; flex: 1 1 45%; border-left: none; border-top: 1px solid #000; }
 }
+
+/* ---------- Style ghetto / GTA ---------- */
+.barre {
+    background: linear-gradient(90deg, #3b1550, #a3341f 55%, #f08a24);
+    border-bottom: 4px solid #000;
+}
+.barre h1, .bloc h2, .modal h2 {
+    font-family: var(--titre);
+    font-weight: 400;
+    letter-spacing: .03em;
+    text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+}
+.barre h1 { font-size: 2.4rem; color: #fff; }
+.sous-titre { color: #fff; text-shadow: 1px 1px 0 #000; }
+.bloc { border: 2px solid #000; border-radius: 2px; box-shadow: 4px 4px 0 #000; }
+.bloc h2, .modal h2 { font-size: 1.7rem; }
+.progression, .code { color: var(--argent); }
+.inventaire li { background: #2d2721; border-radius: 2px; }
+.inventaire li:hover { background: #3a322a; }
+.inventaire li.selection { border-color: var(--argent); background: #25331d; }
+.modal { border: 3px solid var(--accent); border-radius: 2px; box-shadow: 8px 8px 0 #000; }
+.bouton { font-family: inherit; font-size: 1rem; border: 2px solid #000; border-radius: 2px; box-shadow: 3px 3px 0 #000; }
+.toast { border: 2px solid var(--argent); border-radius: 2px; }

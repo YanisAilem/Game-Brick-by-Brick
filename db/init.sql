@@ -16,7 +16,7 @@ CREATE TABLE objet (
     id                 SERIAL PRIMARY KEY,
     nom                VARCHAR(100) NOT NULL,
     type               VARCHAR(20)  NOT NULL
-                       CHECK (type IN ('recuperable', 'code', 'bloque_objet', 'bloque_code', 'final')),
+                       CHECK (type IN ('recuperable', 'code', 'bloque_objet', 'bloque_code', 'contact', 'final')),
     geom               geometry(Point, 4326),          -- NULL pour un objet donné directement
     zoom_min           SMALLINT     NOT NULL DEFAULT 12,
     charge_au_depart   BOOLEAN      NOT NULL DEFAULT FALSE,
@@ -56,15 +56,24 @@ CREATE TABLE score (
 -- Données : étape 1, création des objets (sans les liens entre eux)
 -- ---------------------------------------------------------------------
 INSERT INTO objet (id, nom, type, geom, zoom_min, charge_au_depart, icone_url, indice, valeur_code) VALUES
--- Départ de l'histoire : Nanterre, Tours Aillaud
-(1, 'Fadilux (la patronne)', 'recuperable',
-    ST_SetSRID(ST_MakePoint(2.2106, 48.8975), 4326), 15, TRUE,  'icones/fadilux.png', NULL, NULL),
+-- Fadilux : début ET fin de l'histoire (on ne la ramasse jamais)
+(1, 'Fadilux (la patronne)', 'final',
+    ST_SetSRID(ST_MakePoint(2.2106, 48.8975), 4326), 15, TRUE,  'icones/fadilux.png',
+    'Rapporte-moi une preuve pour chacun des trois.', NULL),
 
--- Objets donnés par Fadilux : pas de position sur la carte
+-- Donné par Fadilux : pas de position sur la carte
 (2, 'Couteau', 'recuperable',
     NULL, 12, FALSE, 'icones/couteau.png', NULL, NULL),
+
+-- Momo, le contact (Barbès) : apparaît après le briefing
+(11, 'Momo le guetteur', 'contact',
+    ST_SetSRID(ST_MakePoint(2.3498, 48.8838), 4326), 16, FALSE, 'icones/guetteur.png',
+    'Momo, mon guetteur, traîne à Barbès, sous le métro aérien.', NULL),
+
+-- À aller chercher (Moulin Rouge) : apparaît quand Momo a parlé
 (3, 'Drogue (3 kg)', 'recuperable',
-    NULL, 12, FALSE, 'icones/drogue.png', NULL, NULL),
+    ST_SetSRID(ST_MakePoint(2.3322, 48.8841), 4326), 17, FALSE, 'icones/drogue.png',
+    'Momo : « Descends vers Pigalle. La came dort là où un moulin rouge tourne sans jamais moudre. »', NULL),
 
 -- Objet code : Le Capitaine (Barberousse, proche des Halles)
 (4, 'Le Capitaine', 'code',
@@ -73,32 +82,29 @@ INSERT INTO objet (id, nom, type, geom, zoom_min, charge_au_depart, icone_url, i
 -- Cibles
 (5, 'Cible 1 : l''indic', 'bloque_objet',
     ST_SetSRID(ST_MakePoint(2.3629, 48.8641), 4326), 15, TRUE,  'icones/indic.png',
-    'Il ne parlera qu''à quelqu''un qui a de la marchandise.', NULL),
+    'Il traîne au Carreau du Temple, dans le Haut Marais. Il ne parlera qu''à quelqu''un qui a de la marchandise.', NULL),
 (6, 'Cible 2 : le fils du boss', 'bloque_code',
     ST_SetSRID(ST_MakePoint(2.3045, 48.8715), 4326), 15, TRUE,  'icones/fils_du_boss.png',
-    'Le videur ne laisse entrer que ceux qui connaissent le code.', NULL),
+    'Il flambe en boîte près des Champs-Élysées, côté George V. Le videur ne laisse entrer que ceux qui connaissent le code.', NULL),
 (7, 'Cible 3 : le comptable', 'bloque_objet',
     ST_SetSRID(ST_MakePoint(2.2403, 48.8903), 4326), 15, TRUE,  'icones/comptable.png',
-    'Trop honnête pour se laisser convaincre : il te faut de quoi le faire taire.', NULL),
+    'Il travaille dans les tours, sur le parvis de La Défense. Trop honnête pour se laisser convaincre : il te faut de quoi le faire taire.', NULL),
 
 -- Preuves : apparaissent près de chaque cible une fois celle-ci débloquée
-(8,  'Preuve 1 : le chien', 'recuperable',
-    ST_SetSRID(ST_MakePoint(2.3633, 48.8643), 4326), 17, FALSE, 'icones/chien.png', NULL, NULL),
-(9,  'Preuve 2 : les lunettes de soleil', 'recuperable',
-    ST_SetSRID(ST_MakePoint(2.3049, 48.8717), 4326), 17, FALSE, 'icones/lunettes.png', NULL, NULL),
-(10, 'Preuve 3 : la bague en or', 'recuperable',
-    ST_SetSRID(ST_MakePoint(2.2407, 48.8905), 4326), 17, FALSE, 'icones/bague.png', NULL, NULL),
-
--- Objet final : la maison du joueur, Hauts Bâtons (Noisy-le-Grand)
-(11, 'La maison du joueur', 'final',
-    ST_SetSRID(ST_MakePoint(2.5545, 48.8405), 4326), 14, TRUE,  'icones/maison.png',
-    'Rentre chez toi avec les trois preuves.', NULL);
+(8,  'La casquette de l''indic', 'recuperable',
+    ST_SetSRID(ST_MakePoint(2.3633, 48.8643), 4326), 17, FALSE, 'icones/casquette.png', NULL, NULL),
+(9,  'La dent en or du fils du boss', 'recuperable',
+    ST_SetSRID(ST_MakePoint(2.3049, 48.8717), 4326), 17, FALSE, 'icones/dent.png', NULL, NULL),
+(10, 'La chevalière du comptable', 'recuperable',
+    ST_SetSRID(ST_MakePoint(2.2407, 48.8905), 4326), 17, FALSE, 'icones/bague.png', NULL, NULL);
 
 -- ---------------------------------------------------------------------
 -- Étape 2 : liens entre les objets
 -- ---------------------------------------------------------------------
--- Fadilux donne le couteau et la drogue
-UPDATE objet SET id_objet_donneur = 1 WHERE id IN (2, 3);
+-- Fadilux donne le couteau et fait apparaître la drogue
+UPDATE objet SET id_objet_donneur = 1 WHERE id = 2;
+UPDATE objet SET id_objet_libere = 11 WHERE id = 1;
+UPDATE objet SET id_objet_libere = 3 WHERE id = 11;
 
 -- Cible 1 : bloquée par la drogue, libère la preuve 1
 UPDATE objet SET id_objet_bloquant = 3, id_objet_libere = 8 WHERE id = 5;

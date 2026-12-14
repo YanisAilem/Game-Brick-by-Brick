@@ -127,6 +127,54 @@ function envoyerObjet(int $id): void
 // ROUTES
 // ===================================================================
 
+// Le temps est mesuré côté serveur : le joueur ne peut pas l'inventer.
+// POST /api/partie  -> démarre le chrono
+Flight::route('POST /api/partie', function () {
+    session_start();
+    $_SESSION['debut'] = time();
+    repondre(['ok' => true]);
+});
+
+// POST /api/scores  {"pseudo": "..."} -> arrête le chrono et enregistre
+// Score = 10000 - durée en secondes (plus on est rapide, mieux c'est)
+Flight::route('POST /api/scores', function () {
+    session_start();
+    $pseudo = mb_substr(trim((string) (Flight::request()->data->pseudo ?? '')), 0, 50);
+
+    if ($pseudo === '' || !isset($_SESSION['debut'])) {
+        repondre(['erreur' => 'Pseudo vide ou partie non commencée'], 400);
+        return;
+    }
+
+    $duree = time() - $_SESSION['debut'];
+    $score = max(0, 10000 - $duree);
+    $ok = pg_query_params(
+        db(),
+        'INSERT INTO score (pseudo, score, duree_secondes) VALUES ($1, $2, $3)',
+        [$pseudo, $score, $duree]
+    );
+    if ($ok === false) {
+        Flight::halt(500, 'Erreur SQL');
+    }
+    unset($_SESSION['debut']);
+    repondre(['score' => $score, 'duree' => $duree]);
+});
+
+// GET /api/scores   -> Hall of fame (10 meilleurs)
+Flight::route('GET /api/scores', function () {
+    $r = pg_query(db(), 'SELECT id, pseudo, score, duree_secondes FROM score
+                         ORDER BY duree_secondes, date_partie LIMIT 10');
+    if ($r === false) {
+        Flight::halt(500, 'Erreur SQL');
+    }
+    repondre(array_map(fn($l) => [
+        'id'     => (int) $l['id'],
+        'pseudo' => $l['pseudo'],
+        'score'  => (int) $l['score'],
+        'duree'  => (int) $l['duree_secondes'],
+    ], pg_fetch_all($r) ?: []));
+});
+
 // Page d'accueil
 Flight::route('/', function () {
     Flight::render('accueil');

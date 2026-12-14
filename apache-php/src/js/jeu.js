@@ -10,7 +10,6 @@ const GEOSERVER_WMS = 'http://localhost:8080/geoserver/wms';
 const COUCHE_HEATMAP = 'Brick_by_Brick:objet';
 
 // Fond de carte : OpenStreetMap. Pour un style sombre, remplacer par :
-// https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png
 const FOND_DE_CARTE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 // Vue de départ : de Nanterre à Noisy-le-Grand (zoom trop faible pour voir les objets)
@@ -22,7 +21,8 @@ const BRIEFINGS = {
     1: [
         'Fadilux : « Tu es en retard. Écoute bien, je ne le dirai qu\'une fois. »',
         'Trois personnes me posent problème à Paris : un indic, le fils du boss du quartier d\'à côté, et un comptable un peu trop honnête.',
-        'Je te donne de quoi t\'en occuper. Rapporte-moi une preuve de chacun, puis rentre chez toi et fais-toi oublier.',
+        'Prends ce couteau. Pour l\'indic, il te faudra aussi 3 kg. Mon guetteur, Momo, sait où ils sont : il traîne à Barbès, sous le métro aérien.',
+        'Quand c\'est fait, reviens me voir avec une preuve pour chacun : un truc qu\'il n\'aurait jamais lâché vivant.',
         'Tu as de quoi faire. Chacun a sa faiblesse : le Capitaine, près des Halles, pourra t\'aiguiller.'
     ]
 };
@@ -77,17 +77,23 @@ Vue.createApp({
             erreurCode: '',
             message: '',           // message court en bas de l'écran
             missionActive: false,  // vrai après le briefing de Fadilux
-            debutMission: null,
             indices: [],           // indices des cibles (objets bloqués de départ)
             requis: [],            // objets à rapporter pour finir (preuves)
             codesNotes: [],        // codes déjà vus
-            debloques: []          // objets bloqués déjà débloqués
+            debloques: [],         // objets bloqués déjà débloqués
+            indiceContact: '',     // donné par Fadilux
+            indiceDrogue: '',      // donné par Momo
+            termine: false,        // preuves remises
+            pseudo: '',
+            resultat: null,        // score renvoyé par l'API
+            meilleurs: []          // Hall of fame
         };
     },
 
     computed: {
         // Nombre de preuves déjà dans l'inventaire
         nbPreuves() {
+            if (this.termine) return this.requis.length;
             return this.requis.filter(id => this.inventaire.some(o => o.id === id)).length;
         },
         toutesPreuves() {
@@ -108,6 +114,7 @@ Vue.createApp({
     async mounted() {
         this.creerCarte();
         await this.chargerObjetsDepart();
+        await this.chargerScores();
     },
 
     methods: {
@@ -144,7 +151,8 @@ Vue.createApp({
 
             L.tileLayer(FOND_DE_CARTE, {
                 maxZoom: 19,
-                attribution: '© OpenStreetMap'
+                attribution: '© OpenStreetMap',
+                className: 'fond-sombre'
             }).addTo(carte);
 
             // Carte de chaleur GeoServer : ajoutée seulement si "tricher" est coché
@@ -216,44 +224,47 @@ Vue.createApp({
                 case 'code':         return this.actionCode(objet);
                 case 'bloque_objet': return this.actionBloqueObjet(objet);
                 case 'bloque_code':  return this.actionBloqueCode(objet);
+                case 'contact':      return this.actionContact(objet);
                 case 'final':        return this.actionFinal(objet);
             }
         },
 
-        // Objet récupérable : il part dans l'inventaire et disparaît de la carte.
-        // S'il donne d'autres objets (Fadilux), un briefing s'affiche d'abord.
+        // Objet récupérable : il part dans l'inventaire et disparaît de la carte
         actionRecuperable(objet) {
-            if (objet.objets_donnes && objet.objets_donnes.length) {
-                this.modal = {
-                    type: 'briefing',
-                    objet: objet,
-                    briefing: BRIEFINGS[objet.id] || BRIEFING_PAR_DEFAUT
-                };
-                return;
-            }
             this.ramasser(objet);
         },
 
-        // Ajoute l'objet (et ceux qu'il donne) à l'inventaire, le retire de la carte
         ramasser(objet) {
             if (!this.inventaire.some(o => o.id === objet.id)) {
                 this.inventaire.push(objet);
             }
             retirerMarqueur(objet.id);
-            (objet.objets_donnes || []).forEach(donne => {
-                if (!this.inventaire.some(o => o.id === donne.id)) {
-                    this.inventaire.push(donne);
-                }
-            });
             this.toast('Ajouté à l\'inventaire : ' + objet.nom + '.');
         },
 
-        // Fin du briefing : le joueur accepte, la mission commence
-        accepterMission() {
-            this.ramasser(this.modal.objet);
-            this.missionActive = true;
-            this.debutMission = Date.now();
+        // Fin du briefing : Fadilux donne le couteau, Momo apparaît
+        // sur la carte (sans y amener la vue : il faut suivre l'indice).
+        // Fadilux reste sur la carte.
+        async accepterMission() {
+            const fadilux = this.modal.objet;
             this.modal = null;
+            await this.api('/api/partie', { method: 'POST' });
+            const momo = await this.api('/api/objets/' + fadilux.id_objet_libere);
+            this.ajouterMarqueur(momo);
+            this.indiceContact = momo.indice;
+            fadilux.objets_donnes.forEach(o => this.ramasser(o));
+            this.missionActive = true;
+        },
+
+        // Contact (Momo) : il indique la drogue et la fait apparaître
+        async actionContact(objet) {
+            const drogue = await this.api('/api/objets/' + objet.id_objet_libere);
+            // Déjà ramassée : on ne la remet pas sur la carte
+            if (!this.inventaire.some(o => o.id === drogue.id)) {
+                this.ajouterMarqueur(drogue);
+            }
+            this.indiceDrogue = drogue.indice;
+            this.toast(drogue.indice);
         },
 
         // Objet code : on affiche le code et on le note dans le carnet
@@ -313,15 +324,44 @@ Vue.createApp({
             }
         },
 
-        // Objet final (la maison) : il faut toutes les preuves
+        // Fadilux : briefing la première fois, remise des preuves à la fin
         actionFinal(objet) {
-            if (!this.toutesPreuves) {
+            if (this.termine && !this.resultat) {
+                this.modal = { type: 'fin' };
+            } else if (this.termine) {
+                this.toast('Fadilux n\'a plus rien à te dire.');
+            } else if (!this.missionActive) {
+                this.modal = {
+                    type: 'briefing',
+                    objet: objet,
+                    briefing: BRIEFINGS[objet.id] || BRIEFING_PAR_DEFAUT
+                };
+            } else if (!this.toutesPreuves) {
                 this.toast(objet.indice + ' (' + this.nbPreuves + ' / ' + this.requis.length + ' preuves)');
-                return;
+            } else {
+                this.termine = true;
+                this.inventaire = this.inventaire.filter(o => !this.requis.includes(o.id));
+                this.modal = { type: 'fin' };
             }
-            const secondes = Math.round((Date.now() - this.debutMission) / 1000);
-            const duree = Math.floor(secondes / 60) + ' min ' + (secondes % 60) + ' s';
-            this.modal = { type: 'fin', duree: duree };
+        },
+
+        // Enregistre le temps sous le pseudo saisi
+        async enregistrerScore() {
+            if (!this.pseudo.trim()) return;
+            this.resultat = await this.api('/api/scores', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pseudo: this.pseudo })
+            });
+            await this.chargerScores();
+        },
+
+        async chargerScores() {
+            this.meilleurs = await this.api('/api/scores');
+        },
+
+        formaterDuree(s) {
+            return Math.floor(s / 60) + ' min ' + (s % 60) + ' s';
         },
 
         // Grise le marqueur d'un objet bloqué une fois débloqué
