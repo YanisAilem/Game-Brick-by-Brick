@@ -1,10 +1,7 @@
 # Brick by Brick
 
-Escape game géographique sur carte web, réalisé par **Mamadou Cissé** et **Yanis Ailem** dans le cadre du TP « Escape game géographique » (Département Informatique).
+Escape game géographique sur carte web, réalisé par **Mamadou Cissé** et **Yanis Ailem** dans le cadre du TP « Escape game géographique ».
 
-> Les passages marqués `TODO` sont à compléter au fil du projet.
-
----
 
 ## 1. Présentation du projet
 
